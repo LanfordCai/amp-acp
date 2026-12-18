@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0-paseo.3 (local build)
+
+- Try full-resolution lossless WebP for oversized screenshots before resizing.
+- Share the local input budget across images. Prioritize large static images and keep animations intact when other attachments can shrink enough.
+
 ## 0.13.0-paseo.2 (local build)
 
 - Fit oversized local image prompts into the 1 MiB Amp CLI input budget with in-memory WebP compression.

@@ -21,8 +21,8 @@ describe('local Amp CLI input budget', () => {
   it('shares one budget across images without reordering or modifying the original prompt', async () => {
     const text = { type: 'text', text: 'hello 世界' } as const;
     const small = image(0);
-    const big = image(480_000);
-    const content = [big, text, small, image(484_000)];
+    const big = image(484_000);
+    const content = [big, text, small, image(480_000)];
     const line = await prepareInput('', true, content, signal);
     const parsed = JSON.parse(line);
     expect(Buffer.byteLength(line)).toBeLessThanOrEqual(1_048_576);
@@ -46,5 +46,35 @@ describe('local Amp CLI input budget', () => {
     await expect(prepareInput('', false, [
       { type: 'text', text: '字'.repeat(350000) }, image(1),
     ], signal)).rejects.toThrow('1048576');
+  });
+
+  it('keeps a tall screenshot at full resolution when lossless WebP fits', async () => {
+    const png = await new Bun.Image(pixel).resize(128, 2622).png().bytes();
+    const data = Buffer.concat([png, Buffer.alloc(800_000)]).toString('base64');
+    const line = await prepareInput('', false, [
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data } },
+    ], signal);
+    const imageBytes = Buffer.from(JSON.parse(line).message.content[0].source.data, 'base64');
+    expect(await new Bun.Image(imageBytes).metadata()).toMatchObject({ width: 128, height: 2622, format: 'webp' });
+    expect(Buffer.byteLength(line)).toBeLessThanOrEqual(1_048_576);
+  });
+
+  it('keeps an animation larger than half the budget if a static image can shrink instead', async () => {
+    const gif = image(444_000, 'image/gif');
+    const text = { type: 'text', text: '比较这两张图片' } as const;
+    const line = await prepareInput('', false, [gif, text, image(473_000)], signal);
+    const parsed = JSON.parse(line);
+    expect(parsed.message.content.slice(0, 2)).toEqual([gif, text]);
+    expect(parsed.message.content[2].source.media_type).toBe('image/webp');
+    expect(Buffer.byteLength(line)).toBeLessThanOrEqual(1_048_576);
+  });
+
+  it('leaves already fitting image bytes intact and honors pre-cancellation', async () => {
+    const original = image(77);
+    const line = await prepareInput('', false, [original], signal);
+    expect(JSON.parse(line).message.content[0]).toEqual(original);
+    const controller = new AbortController();
+    controller.abort(new Error('cancelled by test'));
+    await expect(prepareInput('', false, [image(900_000)], controller.signal)).rejects.toThrow('cancelled by test');
   });
 });

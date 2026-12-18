@@ -31,6 +31,14 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   if (promptCount === 1) {
     console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'T-01a03c00-e608-7007-8181-5c1cc56757be' }));
   }
+  if (prompt === 'compare images') {
+    const [first, label, last] = input.message.content;
+    if (Buffer.byteLength(line) + 1 > 1048576 || first.source.media_type !== 'image/webp' ||
+        label.text !== prompt || last.source.media_type !== 'image/png' || !continued) {
+      console.error('wrong image budget, format, order, or CLI session');
+      process.exit(2);
+    }
+  }
   if (prompt === 'reject before echo') {
     console.log(JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, error: 'input exceeds the 1048576-byte limit' }));
     process.exit(1);
@@ -127,6 +135,17 @@ describe('ACP client to compiled amp-acp binary', () => {
             sessionId: session.sessionId,
             prompt: [{ type: 'text', text: 'second prompt' }],
           });
+
+          const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+          const comparison = await agent.request(methods.agent.session.prompt, {
+            sessionId: session.sessionId,
+            prompt: [
+              { type: 'image', mimeType: 'image/png', data: Buffer.concat([pixel, Buffer.alloc(810000)]).toString('base64') },
+              { type: 'text', text: 'compare images' },
+              { type: 'image', mimeType: 'image/png', data: pixel.toString('base64') },
+            ],
+          });
+          expect(comparison.stopReason).toBe('end_turn');
 
           await expect(agent.request(methods.agent.session.prompt, {
             sessionId: session.sessionId,
