@@ -226,12 +226,8 @@ const AVAILABLE_COMMANDS: AvailableCommand[] = [
 type PermissionMode = typeof PERMISSION_MODES[number];
 type Executor = typeof EXECUTORS[number];
 
-interface AmpModel {
-  modelId: string;
-  name: string;
+interface AmpModel extends DiscoveredAmpModel {
   description?: string;
-  /** Efforts Amp accepts for this model; unset when unknown. */
-  efforts?: string[];
 }
 
 function agentModeToModel(mode: PluginAgentMode): AmpModel {
@@ -870,11 +866,11 @@ export class AmpAcpAgent {
   private async sendUsageUpdate(
     sessionId: string,
     turnUsage: TurnUsage,
+    size: number,
     previous: { used: number; size: number } | null,
   ): Promise<{ used: number; size: number } | null> {
     const used = turnUsage.latestContextTokens();
     if (used === null) return previous;
-    const size = contextWindowSize();
     if (previous?.used === used && previous.size === size) return previous;
     try {
       await this.client.sessionUpdate({
@@ -1125,6 +1121,10 @@ export class AmpAcpAgent {
       }
     }
 
+    // Use the stored selection on resume, even though the CLI must not receive --model again.
+    // --last, unlike an explicit thread ID, can point to an unrelated model.
+    const selected = options.continue === true ? undefined : s.models.find(m => m.modelId === s.model);
+    const size = contextWindowSize(process.env, selected?.contextWindow);
     const turnUsage = new TurnUsage();
     let lastUsage: { used: number; size: number } | null = null;
     let stopReason: PromptResponse['stopReason'] = 'end_turn';
@@ -1188,7 +1188,7 @@ export class AmpAcpAgent {
           }
         }
 
-        lastUsage = await this.sendUsageUpdate(params.sessionId, turnUsage, lastUsage);
+        lastUsage = await this.sendUsageUpdate(params.sessionId, turnUsage, size, lastUsage);
       }
 
       const usage = turnUsage.toAcp();

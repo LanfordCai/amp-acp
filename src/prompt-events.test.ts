@@ -267,6 +267,9 @@ describe('prompt usage, stop reason, and notices', () => {
 describe('turn event helpers', () => {
   it('validates the context window override', () => {
     expect(contextWindowSize({})).toBe(200_000);
+    expect(contextWindowSize({}, 400_000)).toBe(400_000);
+    expect(contextWindowSize({ AMP_ACP_CONTEXT_WINDOW_SIZE: '0' }, 400_000)).toBe(400_000);
+    expect(contextWindowSize({ AMP_ACP_CONTEXT_WINDOW_SIZE: '650000' }, 400_000)).toBe(650_000);
     expect(contextWindowSize({ AMP_ACP_CONTEXT_WINDOW_SIZE: '1000000' })).toBe(1_000_000);
     expect(contextWindowSize({ AMP_ACP_CONTEXT_WINDOW_SIZE: '0' })).toBe(200_000);
     expect(contextWindowSize({ AMP_ACP_CONTEXT_WINDOW_SIZE: 'nope' })).toBe(200_000);

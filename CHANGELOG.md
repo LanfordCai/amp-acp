@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.13.0-paseo.1 (local build)
+
+- Report the selected model's CLI context window for new and restored sessions, preserving the environment override and 200,000-token fallback.
 
 ### Fixed
 

@@ -126,7 +126,7 @@ Clients that advertise `clientCapabilities.auth.terminal: true` receive a standa
 
 ### Context usage and session notices
 
-While a turn runs, amp-acp sends an ACP `usage_update` whenever the latest model call reports different context usage. `used` is that response's input, cache-read, cache-write, and output tokens; `size` comes from `AMP_ACP_CONTEXT_WINDOW_SIZE` and defaults to a conservative `200000`. Set the variable to the context window of the model you use if your client should display a more precise percentage. The final token totals remain available on `PromptResponse.usage`.
+While a turn runs, amp-acp sends an ACP `usage_update` whenever the latest model call reports different context usage. `used` is that response's input, cache-read, cache-write, and output tokens. For `size`, the adapter looks up the selected model's `contextWindow` in `amp plugins show-agent-options --json`, including after a session reload. A positive integer in `AMP_ACP_CONTEXT_WINDOW_SIZE` overrides all models. Without either value, the adapter reports `200000` (including Default and plugin modes). This only affects the usage display. It does not change Amp's limits or compaction. The final token totals remain available on `PromptResponse.usage`.
 
 Amp stop reasons are mapped to ACP: `max_tokens` becomes `max_tokens`, `error_max_turns` becomes `max_turn_requests`, and cancellation remains `cancelled`. An `error_during_execution` result rejects the v1 prompt and emits its error message instead of returning a successful `end_turn`. Other execution errors keep their error message instead of being reported as a refusal.
 
@@ -410,6 +410,30 @@ bun run test:e2e:live
 This opt-in command is never enabled by CI. It runs the binary integration and fake-CLI e2e suite plus two live layers: the real Amp CLI layer creates a temporary workspace, runs two short prompts with a model selected through the Model config option, and verifies streaming and same-thread continuation through the official ACP client SDK, then registers a plugin-defined custom agent mode (`acp-flash`, pinned to `zhipuai/glm-5.3-flash`), selects it through the ACP config options, prompts with it, and confirms via `amp threads usage --details` that the custom model served the request; the orb layer runs a turn in a remote Amp orb through the `execution-environment` config option. All of it consumes a small amount of Amp usage: the custom-mode test requires the pinned model to be usable by your Amp account, and the orb test requires orb access to the repository's Amp project (inferred from the git `origin` remote).
 
 Everything also runs inside an Amp orb out of the box — orbs ship the Amp CLI and authentication, and the repository's `.agents/setup` installs the dependencies — so maintainers can ask an Amp thread to run `bun run test:e2e:live` instead of testing with a local editor.
+
+### Local Paseo build on Apple silicon
+
+From the repository root, build and verify an ad hoc signed adapter. The tests use a copy of the same signed binary. Use Bun 1.4.5 for this build. Bun 1.2.5 can hang during initialization when the client keeps a pipe open.
+
+```bash
+set -eu
+bun install --frozen-lockfile --ignore-scripts
+bun run lint
+bun test src/
+mkdir -p dist
+build_dir=$(mktemp -d dist/paseo.XXXXXX)
+bun build src/index.ts --compile --target=bun-darwin-arm64 --outfile "$build_dir/amp-acp"
+chmod 755 "$build_dir/amp-acp"
+codesign --force --sign - --identifier local.paseo.amp-acp "$build_dir/amp-acp"
+codesign --verify --strict "$build_dir/amp-acp"
+cp -p "$build_dir/amp-acp" "$build_dir/amp-acp-test"
+mv -f "$build_dir/amp-acp-test" dist/amp-acp-test
+AMP_ACP_LIVE_E2E=0 AMP_ACP_ORB_LIVE_E2E=0 bun test test/
+mv -f "$build_dir/amp-acp" dist/amp-acp
+rmdir "$build_dir"
+```
+
+Point Paseo at the resulting `dist/amp-acp` binary or an installed copy. Set `AMP_CLI_PATH` to the Amp CLI directly. The adapter handles thread continuation internally.
 
 ## Troubleshooting
 

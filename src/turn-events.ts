@@ -1,6 +1,6 @@
 import type { StopReason } from '@agentclientprotocol/sdk';
 
-/** Conservative default context window used when the environment override is absent. */
+/** Fallback when neither a valid override nor a model window is available. */
 export const DEFAULT_CONTEXT_WINDOW_SIZE = 200_000;
 
 const MCP_PROBLEM_STATUSES = new Set([
@@ -19,12 +19,10 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
 const nonEmptyString = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 
-/** Parse and validate `AMP_ACP_CONTEXT_WINDOW_SIZE`, falling back conservatively. */
-export function contextWindowSize(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = env.AMP_ACP_CONTEXT_WINDOW_SIZE?.trim();
-  if (!raw) return DEFAULT_CONTEXT_WINDOW_SIZE;
-  const parsed = Number(raw);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : DEFAULT_CONTEXT_WINDOW_SIZE;
+/** An explicit override takes precedence over the validated CLI model metadata. */
+export function contextWindowSize(env: NodeJS.ProcessEnv = process.env, modelWindow?: number): number {
+  const override = Number(env.AMP_ACP_CONTEXT_WINDOW_SIZE);
+  return Number.isSafeInteger(override) && override > 0 ? override : modelWindow ?? DEFAULT_CONTEXT_WINDOW_SIZE;
 }
 
 export interface McpStatusReport {

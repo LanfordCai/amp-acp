@@ -74,8 +74,8 @@ if (argv[0] === 'threads' && argv[1] === 'export') {
 if (argv[0] === 'plugins' && argv[1] === 'show-agent-options') {
   console.log(JSON.stringify({
     models: [
-      { id: 'acme/fake-model', displayName: 'Fake Model', capabilities: { efforts: ['low', 'medium', 'high', 'xhigh', 'max'] } },
-      { id: 'acme/narrow-model', displayName: 'Narrow Model', capabilities: { efforts: ['low', 'high'] } },
+      { id: 'acme/fake-model', displayName: 'Fake Model', contextWindow: 400000, capabilities: { efforts: ['low', 'medium', 'high', 'xhigh', 'max'] } },
+      { id: 'acme/narrow-model', displayName: 'Narrow Model', contextWindow: 128000, capabilities: { efforts: ['low', 'high'] } },
       { id: 'acme/bare-model', displayName: 'Bare Model' },
     ],
   }));
@@ -95,7 +95,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   console.log(JSON.stringify({ type: 'user', message: input.message }));
   console.log(JSON.stringify({
     type: 'assistant',
-    message: { content: [{ type: 'text', text: 'echo:' + prompt }] },
+    message: { usage: { input_tokens: 100, output_tokens: 8 }, content: [{ type: 'text', text: 'echo:' + prompt }] },
   }));
   console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false }));
 });
@@ -122,6 +122,7 @@ function spawnAdapter(disableModelDiscovery = false) {
       ...globalThis.process.env,
       AMP_ACP_TRANSPORT: 'cli',
       AMP_CLI_PATH: fakeAmpPath,
+      AMP_ACP_CONTEXT_WINDOW_SIZE: '',
       AMP_ACP_STATE_DIR: stateDir,
       AMP_ACP_DISABLE_PLUGIN_LIST: '1',
       AMP_ACP_DISABLE_SHOW_AGENT_OPTIONS: disableModelDiscovery ? '1' : '0',
@@ -211,6 +212,9 @@ describe('session/load across adapter restarts', () => {
           prompt: [{ type: 'text', text: MARKER }],
         });
         expect(turn.stopReason).toBe('end_turn');
+        expect(first.updates.map(n => n.update)).toContainEqual({
+          sessionUpdate: 'usage_update', used: 108, size: 400_000,
+        });
       });
     } catch (error) {
       const logs = stderrOf(first);
@@ -307,6 +311,9 @@ describe('session/load across adapter restarts', () => {
           prompt: [{ type: 'text', text: 'second turn' }],
         });
         expect(turn.stopReason).toBe('end_turn');
+        expect(second.updates.map(n => n.update)).toContainEqual({
+          sessionUpdate: 'usage_update', used: 108, size: 200_000,
+        });
 
         // Unknown sessions must be rejected.
         const unknown = await agent

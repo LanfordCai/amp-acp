@@ -36,6 +36,17 @@ describe('parseShowAgentOptions', () => {
     ]);
   });
 
+  it('only accepts positive integer context windows and keeps output limits separate', () => {
+    const windows = [400_000, 0, -1, 1.5, '400000', null, Number.MAX_SAFE_INTEGER + 1];
+    const models = parseShowAgentOptions(JSON.stringify({
+      models: windows.map((contextWindow, index) => ({
+        id: 'test/' + index, contextWindow, maxOutputTokens: 128_000,
+      })),
+    }));
+    expect(models[0]?.contextWindow).toBe(400_000);
+    expect(models.slice(1).every(model => model.contextWindow === undefined)).toBe(true);
+  });
+
   it('accepts a top-level models array', () => {
     expect(parseShowAgentOptions(JSON.stringify([
       { id: 'acme/model', displayName: 'Model' },

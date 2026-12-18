@@ -8,6 +8,8 @@ export interface AmpModel {
   modelId: string;
   /** Human-readable label shown in clients. */
   name: string;
+  /** Token capacity reported by the installed Amp CLI. */
+  contextWindow?: number;
   /** Efforts the model accepts as `--effort`; empty when it has none, unset when unknown. */
   efforts?: string[];
 }
@@ -34,6 +36,7 @@ interface ShowAgentOptionsModel {
   id?: unknown;
   name?: unknown;
   displayName?: unknown;
+  contextWindow?: unknown;
   capabilities?: { efforts?: unknown };
 }
 
@@ -76,10 +79,13 @@ export function parseShowAgentOptions(output: string): AmpModel[] {
     const modelId = stringField(entry.id);
     if (!modelId || seen.has(modelId)) continue;
     seen.add(modelId);
+    const { contextWindow } = entry;
     const efforts = entry.capabilities?.efforts;
     models.push({
       modelId,
       name: stringField(entry.displayName) || stringField(entry.name) || modelId,
+      ...(typeof contextWindow === 'number' && Number.isSafeInteger(contextWindow) && contextWindow > 0
+        ? { contextWindow } : {}),
       ...(Array.isArray(efforts)
         ? { efforts: efforts.filter((effort): effort is string => typeof effort === 'string') }
         : entry.capabilities ? { efforts: [] } : {}),
