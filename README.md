@@ -148,6 +148,10 @@ Embedded `resource` blocks support text only. Binary (`blob`) resources return a
 
 Local image turns use Amp CLI's `--stream-json-input` with ordered text/image content blocks. Orb image turns use `--orb-execute --attach`: images are written to private temporary files, uploaded by Amp, and appended to the text prompt as Amp attachment URLs in image order. Temporary files are removed after execution, including failure and cancellation. Images are uploaded to Amp, not left as local paths the orb cannot read.
 
+The Paseo build checks the full local JSON Lines message against Amp's 1 MiB execute input limit. This includes UTF-8 text, JSON escaping and base64 data across all attachments. Messages that fit pass through unchanged. For larger messages the Bun 1.4.5 binary re-encodes static PNG, JPEG and WebP images in memory, trying lossless WebP first. It can reduce dimensions and quality. It leaves the original files untouched. The adapter keeps the text and image order and returns an error if the input still cannot fit. Send smaller GIFs, animated images or images over 24 megapixels separately if compression is required. Node.js builds without Bun.Image ask for a smaller input.
+
+If Amp rejects the input before acknowledging the user message, the client receives Amp's execution error. A subsequent request can resume the thread with a fresh CLI process.
+
 Image turns use these CLI routes even with `AMP_ACP_TRANSPORT=sdk`: the pinned SDK's streaming input schema accepts text only, and its Orb executor rejects streaming input. Text-only turns retain their existing transport. Use an Amp CLI supporting `--stream-json-input` and, for Orb images, `--attach` (verified with CLI `0.0.1793433646-gfaad62`). If the installed CLI lacks those flags or an upload fails, the prompt fails visibly; images are never silently omitted. See [Amp CLI](https://ampcode.com/docs/cli) and [SDK input types and remote executor restrictions](https://ampcode.com/docs/sdk/typescript).
 
 ### Native Amp thread lifecycle extension

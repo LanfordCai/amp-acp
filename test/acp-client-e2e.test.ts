@@ -31,6 +31,10 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   if (promptCount === 1) {
     console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'T-01a03c00-e608-7007-8181-5c1cc56757be' }));
   }
+  if (prompt === 'reject before echo') {
+    console.log(JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, error: 'input exceeds the 1048576-byte limit' }));
+    process.exit(1);
+  }
   console.log(JSON.stringify({ type: 'user', message: { content: input.message.content } }));
   if (prompt === 'cancel me') return;
   if (prompt === 'execution failure') {
@@ -149,6 +153,19 @@ describe('ACP client to compiled amp-acp binary', () => {
             sessionId: session.sessionId,
             prompt: [{ type: 'text', text: 'change direction' }],
           });
+
+          await expect(agent.request(methods.agent.session.prompt, {
+            sessionId: session.sessionId,
+            prompt: [{ type: 'text', text: 'reject before echo' }],
+          })).rejects.toMatchObject({
+            code: -32603,
+            data: { details: 'input exceeds the 1048576-byte limit' },
+          });
+          const retry = await agent.request(methods.agent.session.prompt, {
+            sessionId: session.sessionId,
+            prompt: [{ type: 'text', text: 'retry after rejection' }],
+          });
+          expect(retry.stopReason).toBe('end_turn');
 
           return {
             initialized,

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0-paseo.2 (local build)
+
+- Fit oversized local image prompts into the 1 MiB Amp CLI input budget with in-memory WebP compression.
+- Surface CLI execution errors received before the user message echo and allow a retry on the same thread.
+
 ## 0.13.0-paseo.1 (local build)
 
 - Report the selected model's CLI context window for new and restored sessions, preserving the environment override and 200,000-token fallback.

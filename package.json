@@ -1,6 +1,6 @@
 {
   "name": "amp-acp",
-  "version": "0.13.0-paseo.1",
+  "version": "0.13.0-paseo.2",
   "private": false,
   "type": "module",
   "main": "dist/index.js",
@@ -33,7 +33,7 @@
     "@ampcode/sdk": "0.1.0-20261028101623-g93a0da1"
   },
   "devDependencies": {
-    "@types/bun": "^1.2.5",
+    "@types/bun": "1.4.5",
     "typescript": "^7.0.2"
   }
 }

@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { prepareInput } from './prompt-input.js';
 
 const attachmentDirs = new Set<string>();
 let attachmentCleanupInstalled = false;
@@ -246,22 +247,6 @@ export function buildAmpCliArgs(options: AmpExecutionOptions): string[] {
   if (options.mcpConfig) args.push('--mcp-config', JSON.stringify(options.mcpConfig));
 
   return args;
-}
-
-function formatPromptInput(
-  prompt: string,
-  steer: boolean,
-  content?: AmpPromptContent[],
-): string {
-  const blocks = content ?? [{ type: 'text', text: prompt }];
-  return `${JSON.stringify({
-    type: 'user',
-    message: {
-      role: 'user',
-      content: blocks,
-    },
-    steer,
-  })}\n`;
 }
 
 interface QueuedMessage {
@@ -534,16 +519,15 @@ export function createCliTransport(
 
   const writePrompt = async (
     session: CliSession,
-    request: AmpExecutionRequest,
     promptText: string,
-    steer: boolean,
+    input: string,
   ): Promise<number> => {
     const sequence = ++session.nextPromptSequence;
     session.pendingPromptEchoes.push({ prompt: promptText, sequence });
     try {
       await new Promise<void>((resolve, reject) => {
         session.child.stdin.write(
-          formatPromptInput(request.prompt, steer, request.content),
+          input,
           (error) => error ? reject(error) : resolve(),
         );
       });
@@ -567,17 +551,16 @@ export function createCliTransport(
       request.signal.throwIfAborted();
       const promptText = getPromptText(request.prompt, request.content);
 
-      let session = sessions.get(request.sessionId);
       let inputSteer = request.steer === true;
-      if (session?.pendingPromptEchoes.some((pending) => pending.prompt === promptText)) {
+      if (sessions.get(request.sessionId)?.pendingPromptEchoes.some((pending) => pending.prompt === promptText)) {
         await terminateSession(request.sessionId);
         request.signal.throwIfAborted();
-        session = undefined;
         inputSteer = false;
       }
-      session ??= startSession(request.sessionId, request.options);
-
-      const promptSequence = await writePrompt(session, request, promptText, inputSteer);
+      const input = await prepareInput(request.prompt, inputSteer, request.content, request.signal);
+      request.signal.throwIfAborted();
+      const session = sessions.get(request.sessionId) ?? startSession(request.sessionId, request.options);
+      const promptSequence = await writePrompt(session, promptText, input);
 
       try {
         let promptEchoed = false;
@@ -589,6 +572,13 @@ export function createCliTransport(
             promptEchoed = true;
             lastEchoedSequence = queued.promptSequence;
           } else if (!promptEchoed) {
+            // Amp can reject stdin before echoing the user message, then exit with empty stderr.
+            if (message.type === 'result' && message.is_error && !message.parent_tool_use_id &&
+                session.pendingPromptEchoes[0]?.sequence === promptSequence) {
+              await terminateSession(request.sessionId);
+              yield message;
+              return;
+            }
             if (message.type === 'system') yield message;
             continue;
           }
