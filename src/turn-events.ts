@@ -19,8 +19,22 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
 const nonEmptyString = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 
-/** An explicit override takes precedence over the validated CLI model metadata. */
-export function contextWindowSize(env: NodeJS.ProcessEnv = process.env, modelWindow?: number): number {
+/** Only the ACP meter uses these overrides. Never change the CLI model or thread. */
+export function contextWindowSize(
+  env: NodeJS.ProcessEnv = process.env,
+  modelWindow?: number,
+  modelId?: string,
+): number {
+  const mapping = env.AMP_ACP_CONTEXT_WINDOWS;
+  if (modelId && mapping) {
+    try {
+      const windows = asRecord(JSON.parse(mapping));
+      const value = windows?.[modelId];
+      if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return value;
+    } catch {
+      // Invalid optional configuration must not prevent a prompt from running.
+    }
+  }
   const override = Number(env.AMP_ACP_CONTEXT_WINDOW_SIZE);
   return Number.isSafeInteger(override) && override > 0 ? override : modelWindow ?? DEFAULT_CONTEXT_WINDOW_SIZE;
 }

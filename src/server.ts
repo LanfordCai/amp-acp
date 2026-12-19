@@ -1123,8 +1123,9 @@ export class AmpAcpAgent {
 
     // Use the stored selection on resume, even though the CLI must not receive --model again.
     // --last, unlike an explicit thread ID, can point to an unrelated model.
-    const selected = options.continue === true ? undefined : s.models.find(m => m.modelId === s.model);
-    const size = contextWindowSize(process.env, selected?.contextWindow);
+    const modelId = options.continue === true ? undefined : s.model;
+    const selected = modelId ? s.models.find(m => m.modelId === modelId) : undefined;
+    const size = contextWindowSize(process.env, selected?.contextWindow, modelId);
     const turnUsage = new TurnUsage();
     let lastUsage: { used: number; size: number } | null = null;
     let stopReason: PromptResponse['stopReason'] = 'end_turn';

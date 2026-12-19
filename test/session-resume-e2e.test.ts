@@ -95,6 +95,7 @@ function spawnAdapter() {
       AMP_ACP_TRANSPORT: 'cli',
       AMP_CLI_PATH: fakeAmpPath,
       AMP_ACP_CONTEXT_WINDOW_SIZE: '',
+      AMP_ACP_CONTEXT_WINDOWS: '{"acme/fake-model":500000}',
       AMP_ACP_STATE_DIR: stateDir,
       AMP_ACP_DISABLE_PLUGIN_LIST: '1',
       AMP_FAKE_LOG: fakeLogPath,
@@ -172,7 +173,7 @@ describe('durable session resume across adapter restarts', () => {
         });
         expect(turn.stopReason).toBe('end_turn');
         expect(first.updates.map(n => n.update)).toContainEqual({
-          sessionUpdate: 'usage_update', used: 108, size: 400_000,
+          sessionUpdate: 'usage_update', used: 108, size: 500_000,
         });
 
         const meta = await agent.request<Record<string, unknown>>(
@@ -240,7 +241,7 @@ describe('durable session resume across adapter restarts', () => {
         });
         expect(turn.stopReason).toBe('end_turn');
         expect(second.updates.map(n => n.update)).toContainEqual({
-          sessionUpdate: 'usage_update', used: 108, size: 400_000,
+          sessionUpdate: 'usage_update', used: 108, size: 500_000,
         });
 
         // Unknown sessions must be rejected.

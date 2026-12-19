@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0-paseo.4 (local build)
+
+- Support model-specific context meter sizes via `AMP_ACP_CONTEXT_WINDOWS` for new and resumed ACP sessions.
+
 ## 0.13.0-paseo.3 (local build)
 
 - Try full-resolution lossless WebP for oversized screenshots before resizing.

@@ -265,6 +265,22 @@ describe('prompt usage, stop reason, and notices', () => {
 });
 
 describe('turn event helpers', () => {
+  it('matches only exact model IDs and keeps the existing fallback chain', () => {
+    const opus = 'anthropic/claude-opus-5-5';
+    const env = { AMP_ACP_CONTEXT_WINDOWS: JSON.stringify({ [opus]: 500_000 }) };
+    expect(contextWindowSize(env, 1_000_000, opus)).toBe(500_000);
+    expect(contextWindowSize(env, undefined, opus)).toBe(500_000);
+    expect(contextWindowSize(env, 400_000, 'openai/gpt-6.3-astra')).toBe(400_000);
+    expect(contextWindowSize(env, 1_000_000, opus + '-other')).toBe(1_000_000);
+    expect(contextWindowSize(env)).toBe(200_000);
+    const both = { ...env, AMP_ACP_CONTEXT_WINDOW_SIZE: '300000' };
+    expect(contextWindowSize(both, 1_000_000, opus)).toBe(500_000);
+    expect(contextWindowSize(both, 400_000, 'other')).toBe(300_000);
+    for (const invalid of ['{', 'null', '[]', '{"m":0}', '{"m":-1}', '{"m":5.5}', '{"m":"500000"}']) {
+      expect(contextWindowSize({ AMP_ACP_CONTEXT_WINDOWS: invalid }, 400_000, 'm')).toBe(400_000);
+    }
+  });
+
   it('validates the context window override', () => {
     expect(contextWindowSize({})).toBe(200_000);
     expect(contextWindowSize({}, 400_000)).toBe(400_000);

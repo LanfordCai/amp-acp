@@ -1,6 +1,6 @@
 {
   "name": "amp-acp",
-  "version": "0.13.0-paseo.3",
+  "version": "0.13.0-paseo.4",
   "private": false,
   "type": "module",
   "main": "dist/index.js",

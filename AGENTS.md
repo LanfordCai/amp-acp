@@ -25,7 +25,7 @@ This is an ACP (Agent Client Protocol) adapter that bridges Amp Code to ACP-comp
 - `src/plugin-modes.ts` — Discovers agent modes from Amp plugins (`// @amp-agent-mode` comments in project/system plugin files, plus `amp plugins list` for Personal/Workspace plugins, cached 60s per cwd). Unknown but non-empty mode values pass through to Amp unchanged
 - `src/agent-models.ts` — Discovers Amp's thread models, context windows, and supported reasoning efforts from `amp plugins show-agent-options --json` (cached 60s per cwd)
 - `src/turn-usage.ts` — Aggregates a turn's token usage from Amp stream messages (last report wins per response id) for `PromptResponse.usage`, and exposes the latest model call's context total for `usage_update`
-- `src/turn-events.ts` — Parses Amp MCP and permission-denial status from the stream and maps Amp stop reasons to ACP stop reasons
+- `src/turn-events.ts` — Resolves the reported context size from model-specific and global overrides or CLI metadata, parses Amp MCP and permission-denial status from the stream and maps Amp stop reasons to ACP stop reasons
 - `src/utils.ts` — Node-to-Web stream converters
 
 ## Code Style
