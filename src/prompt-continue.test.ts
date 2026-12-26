@@ -535,6 +535,14 @@ describe('AmpAcpAgent prompt() continue option', () => {
         { currentValue: string; options: { value: string }[] } | undefined;
 
     expect(effortOption(session.configOptions)?.options.map((option) => option.value)).toEqual(['auto']);
+    // Clients list each model's efforts before a session selects one.
+    const models = session.configOptions?.find((option) => option.id === 'amp-model') as
+      { options: { value: string; _meta?: { reasoningEfforts: { id: string }[] } }[] } | undefined;
+    expect(models?.options.map((option) => [option.value, option._meta?.reasoningEfforts.map((effort) => effort.id)])).toEqual([
+      ['default', undefined],
+      ['anthropic/claude-opus-5-5', ['auto', 'low', 'medium', 'high', 'max']],
+      ['zhipuai/glm-5.3-flash', ['auto', 'low', 'high']],
+    ]);
 
     await modelAgent.setSessionConfigOption({ sessionId: session.sessionId, configId: 'amp-model', value: 'anthropic/claude-opus-5-5' });
     const withMax = await modelAgent.setSessionConfigOption({ sessionId: session.sessionId, configId: 'reasoning-effort', value: 'max' });

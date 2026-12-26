@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0-paseo.5 (local build)
+
+- List each model's reasoning efforts in `_meta.reasoningEfforts` on the **Model** options, so clients such as Paseo can offer them before a session selects the model.
+
 ## 0.13.0-paseo.4 (local build)
 
 - Support model-specific context meter sizes via `AMP_ACP_CONTEXT_WINDOWS` for new and resumed ACP sessions.

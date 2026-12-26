@@ -289,11 +289,20 @@ function supportedEffort(s: Pick<SessionState, 'model' | 'models'>, effort: Reas
   return availableEfforts(s).includes(effort) ? effort : 'auto';
 }
 
+/** `auto` and the efforts the selection accepts, described for clients. */
+function describeEfforts(s: Pick<SessionState, 'model' | 'models'>) {
+  return (['auto', ...availableEfforts(s)] as const).map((effort) => ({
+    value: effort,
+    name: REASONING_EFFORT_LABELS[effort],
+    description: REASONING_EFFORT_DESCRIPTIONS[effort],
+  }));
+}
+
 function buildSessionConfigOptions(
   s: Pick<SessionState, 'mode' | 'model' | 'agentMode' | 'models' | 'agentModes' | 'executor' | 'effort'>,
 ): SessionConfigOption[] {
   const currentModel = s.model ?? s.agentMode;
-  const modelOptions: { value: string; name: string; description?: string }[] = [
+  const modelOptions: { value: string; name: string; description?: string; _meta?: Record<string, unknown> }[] = [
     {
       value: MODEL_DEFAULT_VALUE,
       name: 'Default',
@@ -303,6 +312,16 @@ function buildSessionConfigOptions(
       value: model.modelId,
       name: model.name,
       ...(model.description ? { description: model.description } : {}),
+      // The effort option below covers only the selected model. Clients that offer
+      // efforts before a session selects one, such as Paseo, read them per model.
+      _meta: {
+        reasoningEfforts: describeEfforts({ model: model.modelId, models: s.models }).map(({ value, name, description }) => ({
+          id: value,
+          label: name,
+          description,
+          default: value === 'auto',
+        })),
+      },
     })),
     ...s.agentModes.map((mode) => ({
       value: mode.modelId,
@@ -374,11 +393,7 @@ function buildSessionConfigOptions(
       description: 'How much reasoning the selected model applies. Pick a model to choose an effort.',
       category: 'thought_level',
       currentValue: s.effort,
-      options: (['auto', ...availableEfforts(s)] as const).map((effort) => ({
-        value: effort,
-        name: REASONING_EFFORT_LABELS[effort],
-        description: REASONING_EFFORT_DESCRIPTIONS[effort],
-      })),
+      options: describeEfforts(s),
     },
   ];
 }
